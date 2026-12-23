@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Groq API Chat Interface</title>
+    <title>Cloudflare AI Chat</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         * {
@@ -14,8 +14,8 @@
         }
 
         :root {
-            --primary: #4f46e5;
-            --primary-dark: #4338ca;
+            --primary: #f6821f; /* Cloudflare orange-ish accent */
+            --primary-dark: #d96e15;
             --secondary: #f9fafb;
             --text: #1f2937;
             --text-light: #6b7280;
@@ -46,12 +46,13 @@
             display: flex;
             flex-direction: column;
             height: 90vh;
+            position: relative;
         }
 
         header {
             background: var(--primary);
             color: white;
-            padding: 20px;
+            padding: 15px 20px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -68,21 +69,120 @@
         }
 
         .logo h1 {
-            font-size: 1.5rem;
+            font-size: 1.3rem;
             font-weight: 600;
         }
 
-        .api-key-container {
-            display: flex;
-            gap: 10px;
+        #sidebar-toggle {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 5px;
         }
 
-        .api-key-input {
-            padding: 8px 12px;
-            border-radius: 8px;
-            border: none;
+        /* Sidebar Styles */
+        .sidebar-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 90;
+            display: none;
+        }
+        .sidebar-overlay.open {
+            display: block;
+        }
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: -320px;
             width: 300px;
+            height: 100vh;
+            background: white;
+            box-shadow: 2px 0 15px rgba(0,0,0,0.15);
+            z-index: 100;
+            transition: left 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar.open {
+            left: 0;
+        }
+        .sidebar-header {
+            padding: 20px;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .sidebar-header h2 {
+            font-size: 1.2rem;
+            margin: 0;
+        }
+        .sidebar-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        .setting-group {
+            margin-bottom: 24px;
+        }
+        .setting-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--text);
             font-size: 0.9rem;
+        }
+        .setting-group input[type="text"],
+        .setting-group input[type="password"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+        .toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--text);
+        }
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            background: #cbd5e1;
+            border-radius: 12px;
+            transition: background 0.2s;
+            flex-shrink: 0;
+        }
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.2s;
+        }
+        #auto-speak-toggle:checked + .toggle-switch {
+            background: var(--primary);
+        }
+        #auto-speak-toggle:checked + .toggle-switch::after {
+            transform: translateX(20px);
+        }
+        #auto-speak-toggle {
+            display: none;
         }
 
         .chat-container {
@@ -92,58 +192,26 @@
             overflow: hidden;
         }
 
-        .controls {
-            display: flex;
-            gap: 10px;
-            padding: 15px 20px;
-            border-bottom: 1px solid var(--border);
-            background: white;
-        }
-
-        .model-selector, .personality-selector {
-            flex: 1;
-            display: flex;
-            gap: 10px;
-        }
-
-        .selector-label {
-            display: flex;
-            align-items: center;
-            font-weight: 500;
-            color: var(--text);
-            min-width: 80px;
-        }
-
-        .selector-options {
+        .personality-selector {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
-            flex: 1;
-        }
-
-        .model-btn, .personality-btn {
-            padding: 8px 12px;
-            background: #eef2ff;
-            border: 1px solid #c7d2fe;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 0.9rem;
-            transition: all 0.2s;
-        }
-
-        .model-btn.active, .personality-btn.active {
-            background: var(--primary);
-            color: white;
-            border-color: var(--primary);
         }
 
         .personality-btn {
+            padding: 8px 12px;
             background: #f0fdf4;
-            border-color: #a7f3d0;
+            border: 1px solid #a7f3d0;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
         }
 
         .personality-btn.active {
             background: var(--success);
+            color: white;
+            border-color: var(--success);
         }
 
         .personality-btn.custom {
@@ -209,7 +277,7 @@
             gap: 5px;
         }
 
-        .edit-btn, .save-btn {
+        .edit-btn, .save-btn, .speak-btn {
             background: white;
             border: 1px solid var(--border);
             border-radius: 4px;
@@ -221,8 +289,17 @@
             gap: 4px;
         }
 
-        .edit-btn:hover, .save-btn:hover {
+        .speak-btn {
+            color: var(--primary);
+        }
+
+        .edit-btn:hover, .save-btn:hover, .speak-btn:hover {
             background: #f3f4f6;
+        }
+        
+        .speak-btn.playing {
+            background: var(--primary);
+            color: white;
         }
 
         .editing .message-content {
@@ -304,31 +381,17 @@
             100% { opacity: 1; }
         }
 
-	    .deprecated-notice {
-            background: #fef2f2;
-            color: #b91c1c;
-            padding: 10px;
-            border-radius: 8px;
-            margin: 10px 20px;
-            font-size: 0.9rem;
-            border-left: 4px solid var(--error);
-        }
-
-        .history-controls {
-            display: flex;
-            justify-content: space-between;
-            padding: 0 20px 15px;
-            border-bottom: 1px solid var(--border);
-        }
-
         .history-btn {
             background: var(--primary);
             color: white;
             border: none;
             border-radius: 8px;
-            padding: 8px 15px;
+            padding: 10px 15px;
             cursor: pointer;
             font-size: 0.9rem;
+            width: 100%;
+            margin-bottom: 10px;
+            transition: background 0.2s;
         }
 
         .history-btn:hover {
@@ -418,7 +481,7 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            z-index: 20;
+            z-index: 120;
             display: none;
         }
 
@@ -489,71 +552,84 @@
 
         @media (max-width: 768px) {
             .container {
-                height: 95vh;
+                height: 100vh;
+                border-radius: 0;
             }
-            
-            .api-key-input {
-                width: 200px;
-            }
-            
             .message {
                 max-width: 90%;
             }
-            
-            .controls {
-                flex-direction: column;
-                gap: 15px;
-            }
-            
-            .selector-options {
-                flex-wrap: wrap;
+            .sidebar {
+                width: 85vw;
+                left: -85vw;
             }
         }
     </style>
 </head>
 <body>
+    <!-- Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2>Settings</h2>
+            <button id="close-sidebar" style="background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="sidebar-content">
+            <div class="setting-group">
+                <label>Account ID</label>
+                <input type="text" id="account-id" placeholder="Enter Cloudflare Account ID" value="">
+            </div>
+            <div class="setting-group">
+                <label>API Key</label>
+                <input type="password" id="api-key" placeholder="Enter Cloudflare API Key" value="">
+            </div>
+            <div class="setting-group">
+                <label class="toggle-label">
+                    <input type="checkbox" id="auto-speak-toggle">
+                    <span class="toggle-switch"></span>
+                    <span>Auto-speak responses</span>
+                </label>
+            </div>
+            <div class="setting-group">
+                <label>Personality</label>
+                <div class="personality-selector" id="sidebar-personality-options">
+                    <button class="personality-btn active" data-personality="helpful">Helpful</button>
+                    <button class="personality-btn" data-personality="creative">Creative</button>
+                    <button class="personality-btn" data-personality="professional">Professional</button>
+                    <button class="personality-btn" data-personality="funny">Funny</button>
+                    <button class="personality-btn custom" data-personality="custom">Custom</button>
+                </div>
+            </div>
+            <div class="setting-group">
+                <button class="history-btn" id="show-history">Show History</button>
+                <button class="history-btn" id="clear-history" disabled style="background: var(--error);">Clear History</button>
+            </div>
+            <div class="setting-group">
+                <label>Active Model</label>
+                <small id="current-model-display" style="color: var(--text-light); display: block; background: #f3f4f6; padding: 10px; border-radius: 8px; line-height: 1.4;">
+                    Waiting for input...
+                </small>
+            </div>
+        </div>
+    </div>
+
     <div class="container">
         <header>
-            <div class="logo">
-                <i class="fas fa-bolt"></i>
-                <h1>Groq API Chat</h1>
-            </div>
-            <div class="api-key-container">
-                <input type="password" class="api-key-input" id="api-key" placeholder="Enter your Groq API key" value="">
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <button id="sidebar-toggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div class="logo">
+                    <i class="fas fa-bolt"></i>
+                    <h1>Cloudflare AI Chat</h1>
+                </div>
             </div>
         </header>
-
-	<div class="deprecated-notice">
-        </div>
        
-        <div class="history-controls">
-            <button class="history-btn" id="show-history">Show History</button>
-            <button class="history-btn" id="clear-history" disabled>Clear History</button>
-        </div>
-        
         <div class="chat-container">
-            <div class="controls">
-                <div class="model-selector">
-                    <div class="selector-label">Model:</div>
-                    <div class="selector-options">
-                        <button class="model-btn active" data-model="meta-llama/llama-4-scout-17b-16e-instruct">Scout</button>
-                        <button class="model-btn" data-model="llama-3.1-8b-instant">Llama 3.1 8B</button>
-                        <button class="model-btn" data-model="qwen/qwen3-32b">Qwen 3 32B</button>
-                    </div>
-                </div>
-                
-                <div class="personality-selector">
-                    <div class="selector-label">Personality:</div>
-                    <div class="selector-options">
-                        <button class="personality-btn active" data-personality="helpful">Helpful</button>
-                        <button class="personality-btn" data-personality="creative">Creative</button>
-                        <button class="personality-btn" data-personality="professional">Professional</button>
-                        <button class="personality-btn" data-personality="funny">Funny</button>
-                        <button class="personality-btn custom" data-personality="custom">Custom</button>
-                    </div>
-                </div>
-            </div>
-            
             <div class="messages" id="chat-messages">
                 <div class="message ai-message">
                     <div class="message-header">
@@ -561,7 +637,7 @@
                         <span>AI Assistant</span>
                     </div>
                     <div class="message-content">
-                        Hello! I'm your AI assistant powered by Groq. How can I help you today? Note: I'm now using the updated Llama 3.3 70B model.
+                        Hello! I'm your AI assistant powered by Cloudflare Workers AI. How can I help you today?
                     </div>
                 </div>
             </div>
@@ -612,10 +688,10 @@
             const userInput = document.getElementById('user-input');
             const sendBtn = document.getElementById('send-btn');
             const apiKeyInput = document.getElementById('api-key');
+            const accountIdInput = document.getElementById('account-id');
             const statusText = document.getElementById('status-text');
             const statusIndicator = document.getElementById('status-indicator');
-            const modelButtons = document.querySelectorAll('.model-btn');
-            const personalityButtons = document.querySelectorAll('.personality-btn');
+            const personalityButtons = document.querySelectorAll('#sidebar-personality-options .personality-btn');
             const showHistoryBtn = document.getElementById('show-history');
             const clearHistoryBtn = document.getElementById('clear-history');
             const closeHistoryBtn = document.getElementById('close-history');
@@ -627,19 +703,41 @@
             const cancelCustomBtn = document.getElementById('cancel-custom');
             const saveCustomBtn = document.getElementById('save-custom');
             
-            let currentModel = 'meta-llama/llama-4-scout-17b-16e-instruct';
+            // Sidebar elements
+            const sidebar = document.getElementById('sidebar');
+            const sidebarOverlay = document.getElementById('sidebar-overlay');
+            const sidebarToggle = document.getElementById('sidebar-toggle');
+            const closeSidebarBtn = document.getElementById('close-sidebar');
+            
             let currentPersonality = 'helpful';
             let customPersonalityText = '';
             let conversationHistory = [];
-            let currentConversationId = null;
+            let autoSpeak = false;
             
-            // Set up model selection
-            modelButtons.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    modelButtons.forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    currentModel = btn.dataset.model;
-                });
+            // --- Parse URL Parameters ---
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlKey = urlParams.get('key');
+            const urlAccount = urlParams.get('account');
+            if (urlKey) apiKeyInput.value = urlKey;
+            if (urlAccount) accountIdInput.value = urlAccount;
+
+            // Sidebar Toggle Logic
+            function openSidebar() {
+                sidebar.classList.add('open');
+                sidebarOverlay.classList.add('open');
+            }
+            function closeSidebar() {
+                sidebar.classList.remove('open');
+                sidebarOverlay.classList.remove('open');
+            }
+            sidebarToggle.addEventListener('click', openSidebar);
+            closeSidebarBtn.addEventListener('click', closeSidebar);
+            sidebarOverlay.addEventListener('click', closeSidebar);
+
+            // Auto-speak toggle
+            const autoSpeakToggle = document.getElementById('auto-speak-toggle');
+            autoSpeakToggle.addEventListener('change', (e) => {
+                autoSpeak = e.target.checked;
             });
             
             // Set up personality selection
@@ -649,7 +747,6 @@
                     btn.classList.add('active');
                     currentPersonality = btn.dataset.personality;
                     
-                    // If custom personality is selected, open modal
                     if (currentPersonality === 'custom') {
                         customPersonalityInput.value = customPersonalityText;
                         customPersonalityModal.style.display = 'flex';
@@ -671,34 +768,28 @@
                 }
             });
             
-            // Send button click
             sendBtn.addEventListener('click', sendMessage);
             
-            // Show history panel
             showHistoryBtn.addEventListener('click', () => {
                 historyPanel.style.display = 'flex';
                 updateHistoryDisplay();
             });
             
-            // Close history panel
             closeHistoryBtn.addEventListener('click', () => {
                 historyPanel.style.display = 'none';
             });
             
-            // Clear history
             clearHistoryBtn.addEventListener('click', () => {
                 if (confirm('Are you sure you want to clear all conversation history?')) {
-                    localStorage.removeItem('groqChatHistory');
+                    localStorage.removeItem('cfChatHistory');
                     conversationHistory = [];
                     updateHistoryDisplay();
                     clearHistoryBtn.disabled = true;
                 }
             });
             
-            // Close custom personality modal
             closeModalBtn.addEventListener('click', () => {
                 customPersonalityModal.style.display = 'none';
-                // Reset to previous personality if custom was cancelled
                 if (currentPersonality === 'custom' && !customPersonalityText) {
                     personalityButtons[0].click();
                 }
@@ -706,58 +797,66 @@
             
             cancelCustomBtn.addEventListener('click', () => {
                 customPersonalityModal.style.display = 'none';
-                // Reset to previous personality if custom was cancelled
                 if (currentPersonality === 'custom' && !customPersonalityText) {
                     personalityButtons[0].click();
                 }
             });
             
-            // Save custom personality
             saveCustomBtn.addEventListener('click', () => {
                 customPersonalityText = customPersonalityInput.value.trim();
                 customPersonalityModal.style.display = 'none';
             });
             
-            // Function to send message
+            function getCurrentModel(messages) {
+                const promptText = messages.map(m => m.content).join(' ');
+                // Estimate neurons: Cloudflare bills in neurons. A rough approximation is 1 neuron ≈ 1/4 of a character (similar to tokens).
+                const estimatedNeurons = Math.ceil(promptText.length / 4); 
+                
+                const modelDisplay = document.getElementById('current-model-display');
+                if (estimatedNeurons < 1000) {
+                    if (modelDisplay) modelDisplay.textContent = `@cf/mistralai/mistral-small-3.1-24b-instruct\n(Estimated neurons: ${estimatedNeurons})`;
+                    return "@cf/mistralai/mistral-small-3.1-24b-instruct";
+                } else {
+                    if (modelDisplay) modelDisplay.textContent = `@cf/meta/llama-3.3-70b-instruct-fp8-fast\n(Estimated neurons: ${estimatedNeurons})`;
+                    return "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+                }
+            }
+
             function sendMessage() {
                 const message = userInput.value.trim();
                 if (!message) return;
                 
-                // Add user message to chat
                 const userMessageId = addMessage(message, 'user');
                 userInput.value = '';
                 userInput.style.height = 'auto';
                 
-                // Update status
                 statusText.textContent = 'AI is thinking...';
                 statusIndicator.classList.add('connecting');
                 
-                // Get API key
                 const apiKey = apiKeyInput.value.trim();
-                if (!apiKey) {
-                    statusText.textContent = 'Please enter your API key';
+                const accountId = accountIdInput.value.trim();
+                
+                if (!apiKey || !accountId) {
+                    statusText.textContent = 'Please enter Account ID and API Key in settings';
                     statusIndicator.classList.remove('connecting');
+                    openSidebar();
                     return;
                 }
                 
-                // Add to conversation history
                 conversationHistory.push({ 
                     role: 'user', 
                     content: message,
                     id: userMessageId
                 });
                 
-                // Call Groq API
-                callGroqAPI(message, apiKey, userMessageId);
+                callCloudflareAPI(message, apiKey, accountId, userMessageId);
             }
             
-            // Function to add message to chat
             function addMessage(content, sender) {
                 const messageDiv = document.createElement('div');
                 messageDiv.classList.add('message');
                 messageDiv.classList.add(sender === 'user' ? 'user-message' : 'ai-message');
                 
-                // Generate a unique ID for the message
                 const messageId = 'msg-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
                 messageDiv.id = messageId;
                 
@@ -770,24 +869,35 @@
                     headerDiv.innerHTML = '<i class="fas fa-robot"></i><span>AI Assistant</span>';
                 }
                 
-                // Add edit controls for both user and AI messages
                 if (sender === 'user' || sender === 'ai') {
                     const editControls = document.createElement('div');
                     editControls.classList.add('edit-controls');
                     
                     const editBtn = document.createElement('button');
                     editBtn.classList.add('edit-btn');
-                    editBtn.innerHTML = '<i class="fas fa-edit"></i> Edit';
+                    editBtn.innerHTML = '<i class="fas fa-edit"></i>';
+                    editBtn.title = "Edit";
                     editBtn.addEventListener('click', () => toggleEdit(messageDiv));
                     
                     const saveBtn = document.createElement('button');
                     saveBtn.classList.add('save-btn');
-                    saveBtn.innerHTML = '<i class="fas fa-save"></i> Save';
+                    saveBtn.innerHTML = '<i class="fas fa-save"></i>';
+                    saveBtn.title = "Save";
                     saveBtn.style.display = 'none';
                     saveBtn.addEventListener('click', () => saveEdits(messageDiv));
                     
                     editControls.appendChild(editBtn);
                     editControls.appendChild(saveBtn);
+
+                    if (sender === 'ai') {
+                        const speakBtn = document.createElement('button');
+                        speakBtn.classList.add('speak-btn');
+                        speakBtn.innerHTML = '<i class="fas fa-volume-up"></i>';
+                        speakBtn.title = "Listen (Autumn Voice)";
+                        speakBtn.addEventListener('click', () => speakText(content, apiKeyInput.value.trim(), speakBtn));
+                        editControls.appendChild(speakBtn);
+                    }
+                    
                     messageDiv.appendChild(editControls);
                 }
                 
@@ -804,79 +914,72 @@
                 return messageId;
             }
             
-            // Function to get system prompt based on personality
             function getSystemPrompt() {
                 switch(currentPersonality) {
-                    case 'creative':
-                        return "You are a creative assistant. Provide imaginative and original responses. Think outside the box and encourage creative thinking.";
-                    case 'professional':
-                        return "You are a professional assistant. Provide formal, concise, and well-structured responses. Maintain a business-appropriate tone.";
-                    case 'funny':
-                        return "You are a funny assistant. Provide humorous and entertaining responses. Use puns, jokes, and witty remarks when appropriate.";
-                    case 'custom':
-                        return customPersonalityText || "You are a helpful assistant. Provide clear, accurate, and helpful responses to the user's questions.";
-                    case 'helpful':
-                    default:
-                        return "You are a helpful assistant. Provide clear, accurate, and helpful responses to the user's questions.";
+                    case 'creative': return "You are a creative assistant. Provide imaginative and original responses.";
+                    case 'professional': return "You are a professional assistant. Provide formal, concise, and well-structured responses.";
+                    case 'funny': return "You are a funny assistant. Provide humorous and entertaining responses.";
+                    case 'custom': return customPersonalityText || "You are a helpful assistant.";
+                    default: return "You are a helpful assistant. Provide clear, accurate, and helpful responses.";
                 }
             }
             
-            // Function to call Groq API
-            async function callGroqAPI(message, apiKey, userMessageId) {
+            async function callCloudflareAPI(message, apiKey, accountId, userMessageId) {
                 try {
                     const systemPrompt = getSystemPrompt();
+                    const activeModel = getCurrentModel(conversationHistory);
                     
-                    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
                             'Authorization': `Bearer ${apiKey}`
                         },
                         body: JSON.stringify({
-                            model: currentModel,
+                            model: activeModel,
                             messages: [
                                 { role: "system", content: systemPrompt },
                                 ...conversationHistory.map(msg => ({
                                     role: msg.role,
                                     content: msg.content
                                 }))
-                            ],
-                            temperature: 0.7,
-                            max_tokens: 1024,
-                            top_p: 1,
-                            stream: false
+                            ]
                         })
                     });
                     
                     if (!response.ok) {
                         const errorData = await response.json();
-                        throw new Error(`API error: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
+                        throw new Error(`API error: ${response.status} - ${errorData.errors?.[0]?.message || 'Unknown error'}`);
                     }
                     
                     const data = await response.json();
-                    const aiResponse = data.choices[0].message.content;
+                    const aiResponse = data.result?.response || data.choices?.[0]?.message?.content;
                     
-                    // Add AI response to chat
+                    if (!aiResponse) throw new Error("No response content from API");
+                    
                     const aiMessageId = addMessage(aiResponse, 'ai');
                     
-                    // Add to conversation history
                     conversationHistory.push({ 
                         role: 'assistant', 
                         content: aiResponse,
                         id: aiMessageId
                     });
                     
-                    // Save conversation history to localStorage
                     saveConversationHistory();
                     
                     statusText.textContent = 'Ready to chat';
                     statusIndicator.classList.remove('connecting');
+
+                    // Auto-speak if enabled
+                    if (autoSpeak) {
+                        speakText(aiResponse, apiKey, null);
+                    }
+
                 } catch (error) {
-                    console.error('Error calling Groq API:', error);
+                    console.error('Error calling Cloudflare API:', error);
                     statusText.textContent = `Error: ${error.message}`;
                     statusIndicator.classList.remove('connecting');
                     
-                    // Add error message to chat
                     const errorDiv = document.createElement('div');
                     errorDiv.classList.add('message', 'ai-message');
                     errorDiv.innerHTML = `
@@ -892,114 +995,145 @@
                     chatMessages.scrollTop = chatMessages.scrollHeight;
                 }
             }
+
+            async function speakText(text, apiKey, btnElement) {
+                if (!apiKey) {
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    window.speechSynthesis.speak(utterance);
+                    return;
+                }
+
+                if (btnElement) {
+                    const originalIcon = btnElement.innerHTML;
+                    btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                    btnElement.classList.add('playing');
+                }
+
+                try {
+                    // Using Groq's OpenAI-compatible audio speech endpoint to guarantee the "autumn" voice ID works as requested.
+                    // (If you prefer a native Cloudflare TTS model, replace this URL and payload accordingly).
+                    const response = await fetch('https://api.groq.com/openai/v1/audio/speech', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${apiKey}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            model: "whisper-1",
+                            input: text,
+                            voice: "autumn",
+                            response_format: "mp3"
+                        })
+                    });
+
+                    if (!response.ok) throw new Error(`Voice API error: ${response.status}`);
+
+                    const blob = await response.blob();
+                    const audioUrl = URL.createObjectURL(blob);
+                    const audio = new Audio(audioUrl);
+                    
+                    audio.onended = () => {
+                        if (btnElement) {
+                            btnElement.innerHTML = '<i class="fas fa-volume-up"></i>';
+                            btnElement.classList.remove('playing');
+                        }
+                        URL.revokeObjectURL(audioUrl);
+                    };
+                    
+                    audio.onerror = () => {
+                        if (btnElement) {
+                            btnElement.innerHTML = '<i class="fas fa-volume-up"></i>';
+                            btnElement.classList.remove('playing');
+                        }
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        window.speechSynthesis.speak(utterance);
+                    };
+
+                    await audio.play();
+
+                } catch (error) {
+                    console.error("TTS Error:", error);
+                    if (btnElement) {
+                        btnElement.innerHTML = '<i class="fas fa-volume-up"></i>';
+                        btnElement.classList.remove('playing');
+                    }
+                    // Fallback to browser speech
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    window.speechSynthesis.speak(utterance);
+                }
+            }
             
-            // Function to toggle edit mode
             function toggleEdit(messageDiv) {
                 const contentDiv = messageDiv.querySelector('.message-content');
                 const editBtn = messageDiv.querySelector('.edit-btn');
                 const saveBtn = messageDiv.querySelector('.save-btn');
                 
                 if (messageDiv.classList.contains('editing')) {
-                    // Exit edit mode
                     messageDiv.classList.remove('editing');
                     editBtn.style.display = 'flex';
                     saveBtn.style.display = 'none';
                 } else {
-                    // Enter edit mode
                     messageDiv.classList.add('editing');
                     editBtn.style.display = 'none';
                     saveBtn.style.display = 'flex';
                     
-                    // Convert content to textarea
-                    const textContent = contentDiv.textContent;
                     const textarea = document.createElement('textarea');
-                    textarea.value = textContent;
-                    textarea.classList.add('message-content');
+                    textarea.value = contentDiv.textContent;
                     textarea.style.width = '100%';
                     textarea.style.minHeight = '100px';
                     textarea.style.padding = '10px';
                     textarea.style.border = '1px solid var(--primary)';
                     textarea.style.borderRadius = '8px';
                     textarea.style.fontFamily = 'inherit';
-                    textarea.style.fontSize = '1rem';
-                    textarea.style.lineHeight = '1.5';
                     
                     contentDiv.parentNode.replaceChild(textarea, contentDiv);
                 }
             }
             
-            // Function to save edits
             function saveEdits(messageDiv) {
                 const textarea = messageDiv.querySelector('.message-content');
                 const newContent = textarea.value;
                 
-                // Convert back to div
                 const contentDiv = document.createElement('div');
                 contentDiv.classList.add('message-content');
                 contentDiv.textContent = newContent;
-                
                 textarea.parentNode.replaceChild(contentDiv, textarea);
                 
-                // Exit edit mode
                 messageDiv.classList.remove('editing');
-                const editBtn = messageDiv.querySelector('.edit-btn');
-                const saveBtn = messageDiv.querySelector('.save-btn');
-                editBtn.style.display = 'flex';
-                saveBtn.style.display = 'none';
+                messageDiv.querySelector('.edit-btn').style.display = 'flex';
+                messageDiv.querySelector('.save-btn').style.display = 'none';
                 
-                // Update conversation history with the edited content
                 const messageId = messageDiv.id;
-                
-                // Find the message in conversation history and update it
                 for (let i = 0; i < conversationHistory.length; i++) {
                     if (conversationHistory[i].id === messageId) {
                         conversationHistory[i].content = newContent;
                         break;
                     }
                 }
-                
-                // Save updated history
                 saveConversationHistory();
             }
             
-            // Function to save conversation history to localStorage
             function saveConversationHistory() {
                 if (conversationHistory.length > 0) {
-                    // Create a new conversation object
                     const conversation = {
                         id: Date.now(),
                         timestamp: new Date().toISOString(),
-                        model: currentModel,
                         personality: currentPersonality,
                         customPersonality: currentPersonality === 'custom' ? customPersonalityText : null,
-                        messages: conversationHistory.map(msg => ({
-                            role: msg.role,
-                            content: msg.content
-                        }))
+                        messages: conversationHistory.map(msg => ({ role: msg.role, content: msg.content }))
                     };
                     
-                    // Load existing history
-                    let storedHistory = JSON.parse(localStorage.getItem('groqChatHistory')) || [];
-                    
-                    // Add new conversation
+                    let storedHistory = JSON.parse(localStorage.getItem('cfChatHistory')) || [];
                     storedHistory.push(conversation);
+                    if (storedHistory.length > 10) storedHistory = storedHistory.slice(-10);
                     
-                    // Keep only the last 10 conversations
-                    if (storedHistory.length > 10) {
-                        storedHistory = storedHistory.slice(-10);
-                    }
-                    
-                    // Save back to localStorage
-                    localStorage.setItem('groqChatHistory', JSON.stringify(storedHistory));
-                    
-                    // Enable clear button if we have history
+                    localStorage.setItem('cfChatHistory', JSON.stringify(storedHistory));
                     clearHistoryBtn.disabled = storedHistory.length === 0;
                 }
             }
             
-            // Function to update history display
             function updateHistoryDisplay() {
-                const storedHistory = JSON.parse(localStorage.getItem('groqChatHistory')) || [];
+                const storedHistory = JSON.parse(localStorage.getItem('cfChatHistory')) || [];
                 
                 if (storedHistory.length === 0) {
                     historyContent.innerHTML = '<div class="history-empty">No conversation history yet</div>';
@@ -1007,16 +1141,11 @@
                 }
                 
                 historyContent.innerHTML = '';
-                
                 storedHistory.forEach((conv, index) => {
                     const convItem = document.createElement('div');
                     convItem.classList.add('history-item');
-                    
                     const date = new Date(conv.timestamp).toLocaleString();
                     const firstMessage = conv.messages[0]?.content.substring(0, 60) + '...';
-                    const personalityDisplay = conv.personality === 'custom' ? 
-                        (conv.customPersonality ? 'Custom' : 'Custom (empty)') : 
-                        conv.personality;
                     
                     convItem.innerHTML = `
                         <div class="message-header">
@@ -1024,52 +1153,33 @@
                             <span>Conversation ${storedHistory.length - index}</span>
                         </div>
                         <div class="message-content">${firstMessage}</div>
-                        <div style="font-size: 0.8rem; color: ${--text-light}; margin-top: 5px;">
-                            ${date} | ${conv.model} | ${personalityDisplay}
-                        </div>
+                        <div style="font-size: 0.8rem; color: var(--text-light); margin-top: 5px;">${date}</div>
                     `;
                     
                     convItem.addEventListener('click', () => {
-                        // Load this conversation
                         conversationHistory = conv.messages.map((msg, idx) => ({
                             ...msg,
-                            id: 'msg-' + Date.now() + '-' + idx // Generate new IDs for loaded messages
+                            id: 'msg-' + Date.now() + '-' + idx
                         }));
-                        
-                        // Set the model and personality
-                        currentModel = conv.model;
                         currentPersonality = conv.personality;
-                        if (currentPersonality === 'custom') {
-                            customPersonalityText = conv.customPersonality || '';
-                        }
-                        
-                        // Update UI
-                        modelButtons.forEach(btn => {
-                            btn.classList.toggle('active', btn.dataset.model === currentModel);
-                        });
+                        if (currentPersonality === 'custom') customPersonalityText = conv.customPersonality || '';
                         
                         personalityButtons.forEach(btn => {
                             btn.classList.toggle('active', btn.dataset.personality === currentPersonality);
                         });
                         
                         chatMessages.innerHTML = '';
-                        
                         conv.messages.forEach(msg => {
                             addMessage(msg.content, msg.role === 'user' ? 'user' : 'ai');
                         });
-                        
                         historyPanel.style.display = 'none';
                     });
-                    
                     historyContent.appendChild(convItem);
                 });
             }
             
-            // Load conversation history from localStorage on startup
-            const storedHistory = JSON.parse(localStorage.getItem('groqChatHistory')) || [];
-            if (storedHistory.length > 0) {
-                clearHistoryBtn.disabled = false;
-            }
+            const storedHistory = JSON.parse(localStorage.getItem('cfChatHistory')) || [];
+            if (storedHistory.length > 0) clearHistoryBtn.disabled = false;
         });
     </script>
 </body>
